@@ -258,7 +258,7 @@ build_project() { # build_project <project> <output path> <static|application>
 	for entry in ${listed[@]+"${listed[@]}"}; do arguments+=(--project-define "$entry"); done
 	read_field listed "$vcxproj" options
 	for entry in ${listed[@]+"${listed[@]}"}; do passthrough+=("$entry"); done
-	# A source's own lists, in order (source<TAB>include|define<TAB>value). An
+	# A source's own lists, in order (source<TAB>include|define|option<TAB>value). An
 	# empty value is an empty list for that source.
 	local own_source own_kind own_value
 	read_field listed "$vcxproj" source_args
@@ -267,6 +267,7 @@ build_project() { # build_project <project> <output path> <static|application>
 		case "$own_kind" in
 		include) arguments+=(--source-include "$directory/$own_source" "${own_value:+$directory/$own_value}") ;;
 		define) arguments+=(--source-define "$directory/$own_source" "$own_value") ;;
+		option) arguments+=(--source-option "$directory/$own_source" "$own_value") ;;
 		*) die "$vcxproj: unknown per-source list kind: $own_kind" ;;
 		esac
 	done

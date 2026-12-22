@@ -22,6 +22,9 @@
     <ClCompile Include="repeats.cpp">
       <PreprocessorDefinitions>MODE=0;MODE=1;MODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="quiet.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
     <!-- Excluded: what it says before the exclusion does not matter. -->
     <ClCompile Include="excluded.cpp">
       <Optimization>Disabled</Optimization>

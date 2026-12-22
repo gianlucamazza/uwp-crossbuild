@@ -38,7 +38,8 @@ What it evaluates:
                   where %(Name) means "whatever came before". On a ClCompile
                   item an include path or define list is that source's whole
                   list, %(Name) expanded in place (field source_args, as
-                  source<TAB>include|define<TAB>value, in order);
+                  source<TAB>include|define|option<TAB>value, in order);
+                  a warning level is one more flag for that source;
                   ExcludedFromBuild drops the source; anything else is
                   refused.
 """
@@ -90,6 +91,14 @@ DERIVED = {
 # the whole value of this tool is that there is none.
 # ---------------------------------------------------------------------------
 OPTIMIZATION = {"Disabled": "/Od", "MinSpace": "/O1", "MaxSpeed": "/O2", "Full": "/Ox"}
+WARNING_LEVEL = {
+    "TurnOffAllWarnings": "/W0",
+    "Level1": "/W1",
+    "Level2": "/W2",
+    "Level3": "/W3",
+    "Level4": "/W4",
+    "EnableAllWarnings": "/Wall",
+}
 RUNTIME_LIBRARY = {
     "MultiThreaded": "/MT",
     "MultiThreadedDebug": "/MTd",
@@ -778,7 +787,8 @@ class Description:
     # effective list per source, in that order, in place of the project's.
     # ExcludedFromBuild drops the source, whatever else it says. The names
     # IGNORED_CLCOMPILE lists are inert here for the same reasons as in the
-    # definitions. Anything else would compile this one source differently
+    # definitions. WarningLevel changes only what is reported, so it is a flag
+    # the source takes after the project's, where the last one wins. Anything else would compile this one source differently
     # from how it is compiled here, so it is refused by name, not dropped.
     PER_ITEM_LISTS = {
         "AdditionalIncludeDirectories": "include",
@@ -794,6 +804,9 @@ class Description:
         lists = {}
         for name, value in metadata.items():
             if name in IGNORED_CLCOMPILE or name == "ExcludedFromBuild":
+                continue
+            if name == "WarningLevel":
+                lists["option"] = [self._lookup(WARNING_LEVEL, name, value)]
                 continue
             kind = self.PER_ITEM_LISTS.get(name)
             if kind is None:
@@ -914,16 +927,7 @@ class Description:
                     }.get(value, "")
                 )
             elif name == "WarningLevel":
-                flags.append(
-                    {
-                        "TurnOffAllWarnings": "/W0",
-                        "Level1": "/W1",
-                        "Level2": "/W2",
-                        "Level3": "/W3",
-                        "Level4": "/W4",
-                        "EnableAllWarnings": "/Wall",
-                    }.get(value, "/W3")
-                )
+                flags.append(WARNING_LEVEL.get(value, "/W3"))
             elif name == "TreatWarningAsError":
                 flags.append("/WX" if value == "true" else "")
             elif name == "DisableSpecificWarnings":

@@ -7,6 +7,15 @@ versions of LLVM, Wine or the Windows SDK. When one of those breaks a
 workaround, that is a fix and it gets its own entry — the workaround exists for
 a specific version, and knowing which is the whole point of writing it down.
 
+## Unreleased
+
+### Fixed
+
+- **A per-source `<WarningLevel>` stopped the build.** `read-vcxproj.py` refused
+  it like any other compiler setting on one source. It only changes what is
+  reported, so it is now that source's last flag (`build.sh --source-option`).
+  xllama sets it on two vendored C files (md4c and sha256).
+
 ## 0.5.4 — 2026-11-26
 
 ### Fixed

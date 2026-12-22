@@ -665,6 +665,9 @@ succeeds_with "a define written after %(PreprocessorDefinitions) comes last" \
 succeeds_with "a repeated define is kept, so the last one still wins" \
 	"repeats.cpp${tab}define${tab}MODE=0"$'\n'"repeats.cpp${tab}define${tab}MODE=1"$'\n'"repeats.cpp${tab}define${tab}MODE=0" \
 	"$read_vcxproj" "$per_source" --field source_args
+succeeds_with "a source's own warning level is a flag of that source" \
+	"quiet.c${tab}option${tab}/W0" \
+	"$read_vcxproj" "$per_source" --field source_args
 lacks "a source with no metadata of its own keeps the project's lists" "plain.cpp" \
 	"$read_vcxproj" "$per_source" --field source_args
 lacks "ObjectFileName on a source is inert" "own_cxx" \
@@ -928,6 +931,13 @@ else
 	fails_with "without them the project's lists apply" "the project include path won" \
 		"$scripts/build.sh" --static-lib --out "$tmp/project.lib" \
 		--project-include "$tmp/b" --project-define MODE=0 "$tmp/own.cpp"
+	# A source's own flag comes after the project's, so it wins over /WX.
+	printf 'int h(void) { int unused; return 0; }\n' >"$tmp/quiet.c"
+	succeeds_with "build.sh applies a source's own warning level" "" \
+		"$scripts/build.sh" --static-lib --out "$tmp/quiet.lib" \
+		--source-option "$tmp/quiet.c" /W0 "$tmp/quiet.c" -- /W4 /WX
+	fails_with "without it the project's warning level applies" "unused" \
+		"$scripts/build.sh" --static-lib --out "$tmp/loud.lib" "$tmp/quiet.c" -- /W4 /WX
 	# Partition itself: DESKTOP must be false under APP (GDI / RegOpen gated).
 	printf '#include <windows.h>\n#if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)\n#error desktop\n#endif\nint x;\n' \
 		>"$tmp/partition.cpp"
