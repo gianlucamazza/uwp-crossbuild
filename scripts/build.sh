@@ -3,7 +3,7 @@
 #
 #   build.sh --out app.exe [--uwp] [--pch pch.h] [--jobs N] [-I DIR] \
 #            [--project-include DIR] [--project-define D] \
-#            [--source-include SRC DIR] [--source-define SRC D] \
+#            [--source-include SRC DIR] [--source-define SRC D] [--source-option SRC FLAG] \
 #            [--link-arg X] src/*.cpp [-- extra clang-cl args]
 #
 #     --uwp        build for the app container. Sets WINAPI_FAMILY=APP at
@@ -38,6 +38,9 @@
 #                  is compiled without the PCH, which was built with the
 #                  project's lists. SRC must be spelled as it is among the
 #                  sources.
+#     --source-option SRC FLAG
+#                  one more compiler flag for one source, after every other, so
+#                  it wins over the project's: a per-file <WarningLevel>.
 #     --link-arg   pass one argument straight to lld-link (repeatable)
 #     --static-lib archive the objects into a .lib instead of linking an
 #                  executable. What a Visual Studio project marked
@@ -84,7 +87,7 @@ project_includes=()
 project_defines=()
 # One source's own lists, newline-terminated entries: a path can hold a space,
 # never a newline. A key that exists with no entry is an empty list.
-declare -A source_includes=() source_defines=()
+declare -A source_includes=() source_defines=() source_options=()
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -99,11 +102,13 @@ while [[ $# -gt 0 ]]; do
 	--link-arg) value "$1" $# "${2:-}" && link_args+=("$2") && shift 2 ;;
 	--project-include) value "$1" $# "${2:-}" && project_includes+=("/I$2") && shift 2 ;;
 	--project-define) value "$1" $# "${2:-}" && project_defines+=("/D$2") && shift 2 ;;
-	--source-include | --source-define)
+	--source-include | --source-define | --source-option)
 		value "$1" $# "${2:-}"
 		[[ $# -ge 3 && "$3" != --* ]] || die "$1 needs a source and a value"
 		if [[ "$1" == --source-include ]]; then
 			source_includes[$2]+="${3:+/I$3$'\n'}"
+		elif [[ "$1" == --source-option ]]; then
+			source_options[$2]+="${3:+$3$'\n'}"
 		else
 			source_defines[$2]+="${3:+/D$3$'\n'}"
 		fi
@@ -122,10 +127,10 @@ done
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die "--jobs must be a positive integer, got: $jobs"
 [[ ${#sources[@]} -gt 0 ]] || die "no source files given"
 # A list for a source that is not compiled would be dropped without a word.
-for src in "${!source_includes[@]}" "${!source_defines[@]}"; do
+for src in "${!source_includes[@]}" "${!source_defines[@]}" "${!source_options[@]}"; do
 	listed=0
 	for candidate in "${sources[@]}"; do [[ "$candidate" == "$src" ]] && listed=1 && break; done
-	[[ $listed -eq 1 ]] || die "--source-include/--source-define name $src, which is not among the sources"
+	[[ $listed -eq 1 ]] || die "--source-include/--source-define/--source-option name $src, which is not among the sources"
 done
 # Anything unrecognised is taken as a source, so a glued `-I/path` — the form
 # clang-cl itself accepts — would be handed to the compiler as a file. Check
@@ -357,6 +362,8 @@ for src in "${sources[@]}"; do
 		[[ -z "${source_defines[$src]}" ]] || mapfile -t defines <<<"${source_defines[$src]%$'\n'}"
 		own=1
 	fi
+	options=()
+	[[ -z "${source_options[$src]:-}" ]] || mapfile -t options <<<"${source_options[$src]%$'\n'}"
 	# A C source takes neither the C++ standard nor the C++ precompiled header,
 	# and neither does a source with lists of its own: the PCH was built with
 	# the project's, and would hand it declarations made under other defines.
@@ -364,7 +371,8 @@ for src in "${sources[@]}"; do
 	[[ $own -eq 1 ]] || lang+=(${pch_args[@]+"${pch_args[@]}"})
 	[[ "$src" == *.c ]] && lang=("/std:$C_STD")
 	clang-cl "${common[@]}" ${includes[@]+"${includes[@]}"} ${include_dirs[@]+"${include_dirs[@]}"} \
-		${defines[@]+"${defines[@]}"} "${lang[@]}" ${extra[@]+"${extra[@]}"} /c "$src" -o "$obj" &
+		${defines[@]+"${defines[@]}"} "${lang[@]}" ${extra[@]+"${extra[@]}"} \
+		${options[@]+"${options[@]}"} /c "$src" -o "$obj" &
 	pids+=($!)
 	# A plain `wait -n` loop would be neater but needs bash 4.3+ semantics that
 	# differ across the versions in the wild; batching is enough here.

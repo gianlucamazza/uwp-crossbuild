@@ -52,7 +52,8 @@ the project's for that file. `build.sh --source-include` and
 `--source-define` take it per source, in order (`--field source_args` shows
 it), and such a source is compiled without the PCH, which was built with the
 project's lists. `ExcludedFromBuild` drops the source under the configuration
-it names. Any other per-file setting would compile that file differently from
+it names, and a `WarningLevel` becomes that file's last flag
+(`build.sh --source-option`). Any other per-file setting would compile that file differently from
 how it is compiled here, and is refused by name rather than dropped.
 
 What is refused outright is an MSBuild _action_: an inline `<Target>` that runs
